@@ -21,8 +21,9 @@ func main() {
 	mux.Handle("/app/", apiCfg.middlewareMetricsInc(handlerApp))
 
 	mux.HandleFunc("GET /api/healthz", handlerCheckReady)
-	mux.HandleFunc("GET /api/metrics", apiCfg.handlerRequestCount)
-	mux.HandleFunc("POST /api/reset", apiCfg.handlerReset)
+	mux.HandleFunc("GET /admin/metrics", apiCfg.handlerMetrics)
+	mux.HandleFunc("POST /admin/reset", apiCfg.handlerReset)
+	mux.HandleFunc("POST /api/validate_chirp", handlerValidate)
 
 	myServer := &http.Server{
 		Addr:    ":" + port,

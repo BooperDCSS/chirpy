@@ -1,9 +1,11 @@
 package main
 
 import (
+	"encoding/json"
 	"fmt"
 	"log"
 	"net/http"
+	"unicode/utf8"
 )
 
 func handlerCheckReady(w http.ResponseWriter, r *http.Request) {
@@ -15,10 +17,47 @@ func handlerCheckReady(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func (cfg *apiConfig) handlerRequestCount(w http.ResponseWriter, _ *http.Request) {
-	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+func handlerValidate(w http.ResponseWriter, r *http.Request) {
 
-	message := fmt.Sprintf("Hits: %v\n", cfg.fileserverHits.Load())
+	type userRequest struct {
+		Body string `json:"body"`
+	}
+
+	type validChripReply struct {
+		Valid bool `json:"valid"`
+	}
+
+	decoder := json.NewDecoder(r.Body)
+	req := userRequest{}
+	err := decoder.Decode(&req)
+	if err != nil {
+		respondWithError(w, http.StatusInternalServerError, "Can't decode payload", err)
+		return
+	}
+
+	if utf8.RuneCountInString(req.Body) > 140 {
+		respondWithError(w,
+			http.StatusBadRequest,
+			fmt.Sprintf("Chirp too long: %d; max 140 characters", utf8.RuneCount([]byte(req.Body))),
+			nil)
+		return
+	}
+
+	respondWithJSON(w, http.StatusOK, validChripReply{Valid: true})
+
+}
+
+func (cfg *apiConfig) handlerMetrics(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+
+	message := fmt.Sprintf(`
+		<html>
+  		<body>
+    		<h1>Welcome, Chirpy Admin</h1>
+    		<p>Chirpy has been visited %d times!</p>
+  		</body>
+		</html>
+		`, cfg.fileserverHits.Load())
 
 	w.WriteHeader(http.StatusOK)
 	_, err := w.Write([]byte(message))
