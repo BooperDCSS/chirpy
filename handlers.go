@@ -24,7 +24,7 @@ func handlerValidate(w http.ResponseWriter, r *http.Request) {
 	}
 
 	type validChripReply struct {
-		Valid bool `json:"valid"`
+		CleanedBody string `json:"cleaned_body"`
 	}
 
 	decoder := json.NewDecoder(r.Body)
@@ -43,8 +43,9 @@ func handlerValidate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	respondWithJSON(w, http.StatusOK, validChripReply{Valid: true})
+	cleanMsg := removeProfanity(req.Body)
 
+	respondWithJSON(w, http.StatusOK, validChripReply{CleanedBody: cleanMsg})
 }
 
 func (cfg *apiConfig) handlerMetrics(w http.ResponseWriter, _ *http.Request) {
