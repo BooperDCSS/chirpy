@@ -1,18 +1,35 @@
 package main
 
 import (
+	"database/sql"
 	"fmt"
 	"log"
 	"net/http"
+	"os"
 	"sync/atomic"
+
+	"github.com/BooperDCSS/chirpy/internal/database"
+	"github.com/joho/godotenv"
+	_ "github.com/lib/pq"
 )
 
 func main() {
 	const port = "8080"
 	rootPath := "."
 
+	err := godotenv.Load()
+	if err != nil {
+		log.Fatalf("Error loading .env file", err)
+	}
+
+	dbURL := os.Getenv("DB_URL")
+
+	db, err := sql.Open("postgres", dbURL)
+	dbQueries := database.New(db)
+
 	apiCfg := &apiConfig{
-		fileserverHits: atomic.Int32{},
+		fileserverHits:  atomic.Int32{},
+		databaseQueries: dbQueries,
 	}
 
 	mux := http.NewServeMux()
@@ -32,7 +49,8 @@ func main() {
 
 	fmt.Printf("Serving on port %q\n", port)
 
-	err := myServer.ListenAndServe()
+	err = myServer.ListenAndServe()
+
 	if err != nil {
 		log.Fatalf("Error on myServer: %v", err)
 	}

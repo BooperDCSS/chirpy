@@ -2,15 +2,13 @@ package main
 
 import "strings"
 
-func removeProfanity(message string) string {
-	profaneWords := []string{"kerfuffle", "sharbert", "fornax"}
+func removeProfanity(message string, filter map[string]struct{}) string {
 	receivedWords := strings.Split(message, " ")
 
-	for i := range receivedWords {
-		for j := range profaneWords {
-			if strings.ToLower(receivedWords[i]) == profaneWords[j] {
-				receivedWords[i] = "****"
-			}
+	for i, word := range receivedWords {
+		lowerCaseTerm := strings.ToLower(word)
+		if _, ok := filter[lowerCaseTerm]; ok {
+			receivedWords[i] = "****"
 		}
 	}
 

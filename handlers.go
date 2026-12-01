@@ -43,9 +43,16 @@ func handlerValidate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	cleanMsg := removeProfanity(req.Body)
+	filter := map[string]struct{}{
 
-	respondWithJSON(w, http.StatusOK, validChripReply{CleanedBody: cleanMsg})
+		"kerfuffle": {},
+		"sharbert":  {},
+		"fornax":    {},
+	}
+
+	cleanBody := removeProfanity(req.Body, filter)
+
+	respondWithJSON(w, http.StatusOK, validChripReply{CleanedBody: cleanBody})
 }
 
 func (cfg *apiConfig) handlerMetrics(w http.ResponseWriter, _ *http.Request) {

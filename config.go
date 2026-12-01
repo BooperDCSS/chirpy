@@ -3,10 +3,13 @@ package main
 import (
 	"net/http"
 	"sync/atomic"
+
+	"github.com/BooperDCSS/chirpy/internal/database"
 )
 
 type apiConfig struct {
-	fileserverHits atomic.Int32
+	fileserverHits  atomic.Int32
+	databaseQueries *database.Queries
 }
 
 func (cfg *apiConfig) middlewareMetricsInc(next http.Handler) http.Handler {
