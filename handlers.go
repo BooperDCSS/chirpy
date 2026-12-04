@@ -31,7 +31,7 @@ func handlerValidate(w http.ResponseWriter, r *http.Request) {
 	req := userRequest{}
 	err := decoder.Decode(&req)
 	if err != nil {
-		respondWithError(w, http.StatusInternalServerError, "Can't decode payload", err)
+		respondWithError(w, http.StatusInternalServerError, "Can't decode payload... ", err)
 		return
 	}
 
@@ -55,6 +55,36 @@ func handlerValidate(w http.ResponseWriter, r *http.Request) {
 	respondWithJSON(w, http.StatusOK, validChripReply{CleanedBody: cleanBody})
 }
 
+func (cfg *apiConfig) handlerCreateUser(w http.ResponseWriter, r *http.Request) {
+
+	type userRequest struct {
+		Email string `json:"email"`
+	}
+
+	decoder := json.NewDecoder(r.Body)
+	req := userRequest{}
+	err := decoder.Decode(&req)
+	if err != nil {
+		respondWithError(w, http.StatusInternalServerError, "Can't decode request... ", err)
+		return
+	}
+
+	dbUserData, err := cfg.dbQueries.CreateUser(r.Context(), req.Email)
+	if err != nil {
+		respondWithError(w, http.StatusInternalServerError, "Error creating user... ", err)
+	}
+
+	newUser := UserResponse{
+		ID:        dbUserData.ID,
+		CreatedAt: dbUserData.CreatedAt,
+		UpdatedAt: dbUserData.UpdatedAt,
+		Email:     dbUserData.Email,
+	}
+
+	respondWithJSON(w, http.StatusCreated, newUser)
+
+}
+
 func (cfg *apiConfig) handlerMetrics(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 
@@ -74,12 +104,25 @@ func (cfg *apiConfig) handlerMetrics(w http.ResponseWriter, _ *http.Request) {
 	}
 }
 
-func (cfg *apiConfig) handlerReset(w http.ResponseWriter, _ *http.Request) {
+func (cfg *apiConfig) handlerReset(w http.ResponseWriter, r *http.Request) {
+
+	if cfg.platform != "dev" {
+		respondWithError(w, http.StatusForbidden, "Access forbidden...", nil)
+		return
+	}
+
+	err := cfg.dbQueries.DeleteAllUsers(r.Context())
+	if err != nil {
+		respondWithError(w, http.StatusInternalServerError,
+			"Error deleting users... ", err)
+		return
+	}
+
 	cfg.fileserverHits.Store(0)
 
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.WriteHeader(http.StatusOK)
-	_, err := w.Write([]byte("Reset request received\n"))
+	_, err = w.Write([]byte("Request received: server hits and users reset\n"))
 	if err != nil {
 		log.Printf("%v\n", err)
 	}

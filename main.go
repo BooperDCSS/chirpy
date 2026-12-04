@@ -26,10 +26,16 @@ func main() {
 
 	db, err := sql.Open("postgres", dbURL)
 	dbQueries := database.New(db)
+	platform := os.Getenv("PLATFORM")
+
+	if platform == "" {
+		log.Fatal("Must set PLATFORM variable in env")
+	}
 
 	apiCfg := &apiConfig{
-		fileserverHits:  atomic.Int32{},
-		databaseQueries: dbQueries,
+		fileserverHits: atomic.Int32{},
+		dbQueries:      dbQueries,
+		platform:       platform,
 	}
 
 	mux := http.NewServeMux()
@@ -41,6 +47,7 @@ func main() {
 	mux.HandleFunc("GET /admin/metrics", apiCfg.handlerMetrics)
 	mux.HandleFunc("POST /admin/reset", apiCfg.handlerReset)
 	mux.HandleFunc("POST /api/validate_chirp", handlerValidate)
+	mux.HandleFunc("POST /api/users", apiCfg.handlerCreateUser)
 
 	myServer := &http.Server{
 		Addr:    ":" + port,
