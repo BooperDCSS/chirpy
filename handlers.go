@@ -6,6 +6,9 @@ import (
 	"log"
 	"net/http"
 	"unicode/utf8"
+
+	"github.com/BooperDCSS/chirpy/internal/database"
+	"github.com/google/uuid"
 )
 
 func handlerCheckReady(w http.ResponseWriter, r *http.Request) {
@@ -17,42 +20,56 @@ func handlerCheckReady(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func handlerValidate(w http.ResponseWriter, r *http.Request) {
+func (cfg *apiConfig) handlerSaveChirp(w http.ResponseWriter, r *http.Request) {
 
-	type userRequest struct {
-		Body string `json:"body"`
-	}
-
-	type validChripReply struct {
-		CleanedBody string `json:"cleaned_body"`
-	}
+	req := struct {
+		Body   string    `json:"body"`
+		UserID uuid.UUID `json:"user_id"`
+	}{}
 
 	decoder := json.NewDecoder(r.Body)
-	req := userRequest{}
 	err := decoder.Decode(&req)
 	if err != nil {
-		respondWithError(w, http.StatusInternalServerError, "Can't decode payload... ", err)
-		return
-	}
-
-	if utf8.RuneCountInString(req.Body) > 140 {
 		respondWithError(w,
 			http.StatusBadRequest,
-			fmt.Sprintf("Chirp too long: %d; max 140 characters", utf8.RuneCount([]byte(req.Body))),
-			nil)
+			"Can't decode payload; check log",
+			err)
 		return
 	}
 
-	filter := map[string]struct{}{
-
-		"kerfuffle": {},
-		"sharbert":  {},
-		"fornax":    {},
+	req.Body, err = validateChirp(req.Body)
+	if err != nil {
+		respondWithError(w,
+			http.StatusBadRequest,
+			fmt.Sprintf("Chirp %d chars",
+				utf8.RuneCountInString(req.Body)),
+			err)
+		return
 	}
 
-	cleanBody := removeProfanity(req.Body, filter)
+	saveParams := database.SaveChirpParams{
+		Body:   req.Body,
+		UserID: req.UserID,
+	}
 
-	respondWithJSON(w, http.StatusOK, validChripReply{CleanedBody: cleanBody})
+	savedChirp, err := cfg.dbQueries.SaveChirp(r.Context(), saveParams)
+	if err != nil {
+		respondWithError(w,
+			http.StatusBadRequest,
+			"Can't save chirp... check log",
+			err)
+		return
+	}
+
+	responseToUser := validChirpSavedReply{
+		ID:        savedChirp.ID,
+		CreatedAt: savedChirp.CreatedAt,
+		UpdatedAt: savedChirp.UpdatedAt,
+		Body:      savedChirp.Body,
+		UserID:    savedChirp.UserID,
+	}
+
+	respondWithJSON(w, http.StatusCreated, responseToUser)
 }
 
 func (cfg *apiConfig) handlerCreateUser(w http.ResponseWriter, r *http.Request) {
@@ -65,23 +82,23 @@ func (cfg *apiConfig) handlerCreateUser(w http.ResponseWriter, r *http.Request) 
 	req := userRequest{}
 	err := decoder.Decode(&req)
 	if err != nil {
-		respondWithError(w, http.StatusInternalServerError, "Can't decode request... ", err)
+		respondWithError(w, http.StatusBadRequest, "Can't decode request... ", err)
 		return
 	}
 
 	dbUserData, err := cfg.dbQueries.CreateUser(r.Context(), req.Email)
 	if err != nil {
-		respondWithError(w, http.StatusInternalServerError, "Error creating user... ", err)
+		respondWithError(w, http.StatusBadRequest, "Error creating user... ", err)
 	}
 
-	newUser := UserResponse{
+	newUserData := NewUserJSONResponse{
 		ID:        dbUserData.ID,
 		CreatedAt: dbUserData.CreatedAt,
 		UpdatedAt: dbUserData.UpdatedAt,
 		Email:     dbUserData.Email,
 	}
 
-	respondWithJSON(w, http.StatusCreated, newUser)
+	respondWithJSON(w, http.StatusCreated, newUserData)
 
 }
 
@@ -113,7 +130,7 @@ func (cfg *apiConfig) handlerReset(w http.ResponseWriter, r *http.Request) {
 
 	err := cfg.dbQueries.DeleteAllUsers(r.Context())
 	if err != nil {
-		respondWithError(w, http.StatusInternalServerError,
+		respondWithError(w, http.StatusBadRequest,
 			"Error deleting users... ", err)
 		return
 	}

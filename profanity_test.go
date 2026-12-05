@@ -6,8 +6,15 @@ import (
 )
 
 func TestRemoveProfanity(t *testing.T) {
+	filter := map[string]struct{}{
+
+		"kerfuffle": {},
+		"sharbert":  {},
+		"fornax":    {},
+	}
+
 	t.Run("No profane terms", func(t *testing.T) {
-		got := removeProfanity("There is nothing to see here.")
+		got := removeProfanity("There is nothing to see here.", filter)
 		want := "There is nothing to see here."
 		fmt.Println("Got: " + got)
 
@@ -15,7 +22,7 @@ func TestRemoveProfanity(t *testing.T) {
 	})
 
 	t.Run("Removing kerfuffle", func(t *testing.T) {
-		got := removeProfanity("Kerfuffle this obsession with Final Fantasy!")
+		got := removeProfanity("Kerfuffle this obsession with Final Fantasy!", filter)
 		want := "**** this obsession with Final Fantasy!"
 		fmt.Println("Got: " + got)
 
@@ -23,7 +30,7 @@ func TestRemoveProfanity(t *testing.T) {
 	})
 
 	t.Run("Removing shaRBert and FORNAx", func(t *testing.T) {
-		got := removeProfanity("FORNAx wasting time; I have shaRBert to do.")
+		got := removeProfanity("FORNAx wasting time; I have shaRBert to do.", filter)
 		want := "**** wasting time; I have **** to do."
 		fmt.Println("Got: " + got)
 
@@ -31,7 +38,7 @@ func TestRemoveProfanity(t *testing.T) {
 	})
 
 	t.Run("Checking kerfuffle!", func(t *testing.T) {
-		got := removeProfanity("I dislike how you kerfuffle!")
+		got := removeProfanity("I dislike how you kerfuffle!", filter)
 		want := "I dislike how you kerfuffle!"
 		fmt.Println("Got :" + got)
 

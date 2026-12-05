@@ -19,7 +19,7 @@ func main() {
 
 	err := godotenv.Load()
 	if err != nil {
-		log.Fatalf("Error loading .env file", err)
+		log.Fatalf("Error loading .env file: %v", err)
 	}
 
 	dbURL := os.Getenv("DB_URL")
@@ -46,7 +46,7 @@ func main() {
 	mux.HandleFunc("GET /api/healthz", handlerCheckReady)
 	mux.HandleFunc("GET /admin/metrics", apiCfg.handlerMetrics)
 	mux.HandleFunc("POST /admin/reset", apiCfg.handlerReset)
-	mux.HandleFunc("POST /api/validate_chirp", handlerValidate)
+	mux.HandleFunc("POST /api/chirps", apiCfg.handlerSaveChirp)
 	mux.HandleFunc("POST /api/users", apiCfg.handlerCreateUser)
 
 	myServer := &http.Server{

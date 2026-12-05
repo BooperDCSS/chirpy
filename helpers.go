@@ -2,9 +2,28 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"log"
 	"net/http"
+	"unicode/utf8"
 )
+
+func validateChirp(message string) (string, error) {
+
+	if utf8.RuneCountInString(message) > maxChirpLength {
+		return "", errors.New("Chirp too long: max")
+	}
+
+	filter := map[string]struct{}{
+
+		"kerfuffle": {},
+		"sharbert":  {},
+		"fornax":    {},
+	}
+
+	return removeProfanity(message, filter), nil
+
+}
 
 func respondWithError(w http.ResponseWriter, code int, msg string, err error) {
 
