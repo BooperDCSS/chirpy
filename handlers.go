@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"unicode/utf8"
 
+	"github.com/BooperDCSS/chirpy/internal/auth"
 	"github.com/BooperDCSS/chirpy/internal/database"
 	"github.com/google/uuid"
 )
@@ -18,6 +19,65 @@ func handlerCheckReady(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		log.Printf("%v\n", err)
 	}
+}
+
+func (cfg *apiConfig) handlerGetOneChirp(w http.ResponseWriter, r *http.Request) {
+
+	chirpID, err := uuid.Parse(r.PathValue("chirpID"))
+	if err != nil {
+		respondWithError(w,
+			http.StatusBadRequest,
+			"Unable to parse chirp ID; check log",
+			err)
+	}
+
+	chirp, err := cfg.dbQueries.GetOneChirp(r.Context(), chirpID)
+	if err != nil {
+		respondWithError(w,
+			http.StatusNotFound,
+			"Unable to retrieve chirp based on ID; check that ID is correct",
+			err)
+		return
+	}
+
+	chirpInfo := validChirpSavedReply{
+		ID:        chirp.ID,
+		CreatedAt: chirp.CreatedAt,
+		UpdatedAt: chirp.UpdatedAt,
+		Body:      chirp.Body,
+		UserID:    chirp.UserID,
+	}
+
+	respondWithJSON(w, http.StatusOK, chirpInfo)
+
+}
+
+func (cfg *apiConfig) handlerGetChirps(w http.ResponseWriter, r *http.Request) {
+
+	savedChirps, err := cfg.dbQueries.GetAllChirps(r.Context())
+	if err != nil {
+		respondWithError(w,
+			http.StatusBadRequest,
+			"Unable to retrieve chirps from database; check log for err",
+			err)
+	}
+
+	chirpCollection := []validChirpSavedReply{}
+
+	for _, chirpData := range savedChirps {
+
+		responseToUser := validChirpSavedReply{
+			ID:        chirpData.ID,
+			CreatedAt: chirpData.CreatedAt,
+			UpdatedAt: chirpData.UpdatedAt,
+			Body:      chirpData.Body,
+			UserID:    chirpData.UserID,
+		}
+
+		chirpCollection = append(chirpCollection, responseToUser)
+	}
+
+	respondWithJSON(w, http.StatusOK, chirpCollection)
 }
 
 func (cfg *apiConfig) handlerSaveChirp(w http.ResponseWriter, r *http.Request) {
@@ -75,18 +135,41 @@ func (cfg *apiConfig) handlerSaveChirp(w http.ResponseWriter, r *http.Request) {
 func (cfg *apiConfig) handlerCreateUser(w http.ResponseWriter, r *http.Request) {
 
 	type userRequest struct {
-		Email string `json:"email"`
+		Password string `json:"password"`
+		Email    string `json:"email"`
 	}
 
 	decoder := json.NewDecoder(r.Body)
 	req := userRequest{}
 	err := decoder.Decode(&req)
 	if err != nil {
-		respondWithError(w, http.StatusBadRequest, "Can't decode request... ", err)
+		respondWithError(w,
+			http.StatusBadRequest,
+			"Can't decode request... ",
+			err)
+		return
+	} else if len(req.Password) < 5 {
+		respondWithError(w,
+			http.StatusBadRequest,
+			"Password is required and must be at least 5 characters long",
+			err)
 		return
 	}
 
-	dbUserData, err := cfg.dbQueries.CreateUser(r.Context(), req.Email)
+	hashedPass, err := auth.HashPassword(req.Password)
+	if err != nil {
+		respondWithError(w,
+			http.StatusBadRequest,
+			"Unable to hash provided password... check log",
+			err)
+	}
+
+	userParams := database.CreateUserParams{
+		Email:          req.Email,
+		HashedPassword: hashedPass,
+	}
+
+	dbUserData, err := cfg.dbQueries.CreateUser(r.Context(), userParams)
 	if err != nil {
 		respondWithError(w, http.StatusBadRequest, "Error creating user... ", err)
 	}
