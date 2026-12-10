@@ -38,3 +38,8 @@ type validChirpSavedReply struct {
 	Body      string    `json:"body"`
 	UserID    uuid.UUID `json:"user_id"`
 }
+
+type userPWRequest struct {
+	Password string `json:"password"`
+	Email    string `json:"email"`
+}

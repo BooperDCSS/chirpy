@@ -8,6 +8,20 @@ import (
 	"unicode/utf8"
 )
 
+func getUserPWRequest(r *http.Request) (userPWRequest, error) {
+
+	decoder := json.NewDecoder(r.Body)
+	req := userPWRequest{}
+	err := decoder.Decode(&req)
+	if err != nil {
+		return userPWRequest{}, errors.New("Could not decode user data from request.")
+	} else if len(req.Password) < 5 {
+		return userPWRequest{}, errors.New("Password is required; must be at least 5 characters long.")
+	}
+
+	return req, nil
+}
+
 func validateChirp(message string) (string, error) {
 
 	if utf8.RuneCountInString(message) > maxChirpLength {
@@ -28,7 +42,7 @@ func validateChirp(message string) (string, error) {
 func respondWithError(w http.ResponseWriter, code int, msg string, err error) {
 
 	if err != nil {
-		log.Printf("Error encountered: %v", err)
+		log.Printf("Error message: %q. Error: %v", msg, err)
 	}
 
 	if code > 499 {

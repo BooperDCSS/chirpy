@@ -49,7 +49,7 @@ func main() {
 	mux.HandleFunc("GET /api/chirps", apiCfg.handlerGetChirps)
 	mux.HandleFunc("GET /api/chirps/{chirpID}", apiCfg.handlerGetOneChirp)
 	mux.HandleFunc("POST /api/chirps", apiCfg.handlerSaveChirp)
-	mux.HandleFunc("POST /api/login", apiCfg.handlerCreateUser) // add correct handler
+	mux.HandleFunc("POST /api/login", apiCfg.handlerLogin)
 	mux.HandleFunc("POST /api/users", apiCfg.handlerCreateUser)
 
 	myServer := &http.Server{

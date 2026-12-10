@@ -21,6 +21,45 @@ func handlerCheckReady(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+func (cfg *apiConfig) handlerLogin(w http.ResponseWriter, r *http.Request) {
+
+	req, err := getUserPWRequest(r)
+	if err != nil {
+		respondWithError(w,
+			http.StatusBadRequest,
+			"Error retrieving user/pw combination.",
+			err)
+		return
+	}
+
+	dbUser, err := cfg.dbQueries.RetrieveUserByEmail(r.Context(), req.Email)
+	if err != nil {
+		respondWithError(w,
+			http.StatusUnauthorized,
+			"Incorrect email or password.",
+			err)
+		return
+	}
+
+	passMatch, err := auth.CheckPasswordHash(req.Password, dbUser.HashedPassword)
+	if err != nil || passMatch == false {
+		respondWithError(w,
+			http.StatusUnauthorized,
+			"Incorrect email or password.",
+			err)
+		return
+	}
+
+	newUserData := NewUserJSONResponse{
+		ID:        dbUser.ID,
+		CreatedAt: dbUser.CreatedAt,
+		UpdatedAt: dbUser.UpdatedAt,
+		Email:     dbUser.Email,
+	}
+
+	respondWithJSON(w, http.StatusOK, newUserData)
+}
+
 func (cfg *apiConfig) handlerGetOneChirp(w http.ResponseWriter, r *http.Request) {
 
 	chirpID, err := uuid.Parse(r.PathValue("chirpID"))
@@ -134,24 +173,11 @@ func (cfg *apiConfig) handlerSaveChirp(w http.ResponseWriter, r *http.Request) {
 
 func (cfg *apiConfig) handlerCreateUser(w http.ResponseWriter, r *http.Request) {
 
-	type userRequest struct {
-		Password string `json:"password"`
-		Email    string `json:"email"`
-	}
-
-	decoder := json.NewDecoder(r.Body)
-	req := userRequest{}
-	err := decoder.Decode(&req)
+	req, err := getUserPWRequest(r)
 	if err != nil {
 		respondWithError(w,
 			http.StatusBadRequest,
-			"Can't decode request... ",
-			err)
-		return
-	} else if len(req.Password) < 5 {
-		respondWithError(w,
-			http.StatusBadRequest,
-			"Password is required and must be at least 5 characters long",
+			"Error retrieving user/pw combination.",
 			err)
 		return
 	}
