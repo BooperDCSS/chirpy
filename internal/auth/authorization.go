@@ -1,6 +1,8 @@
 package auth
 
 import (
+	"errors"
+	"fmt"
 	"time"
 	"uuid"
 
@@ -9,6 +11,8 @@ import (
 )
 
 func MakeJWT(uuid uuid.UUID, tokenSecret string, expiresIn time.Duration) (string, error) {
+	byteSecret := []byte(tokenSecret)
+
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.RegisteredClaims{
 		Issuer:    "chirpy-access",
 		IssuedAt:  jwt.NewNumericDate(time.Now().UTC()),
@@ -16,11 +20,11 @@ func MakeJWT(uuid uuid.UUID, tokenSecret string, expiresIn time.Duration) (strin
 		Subject:   uuid.String(),
 	})
 
-	signedString, err := token.SignedString(tokenSecret)
+	tokenString, err := token.SignedString(byteSecret)
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("Error signing string: %w\n", err)
 	}
-	return signedString, nil
+	return tokenString, nil
 }
 
 func ValidateJWT(tokenString, tokenSecret string) (uuid.UUID, error) {
@@ -29,18 +33,19 @@ func ValidateJWT(tokenString, tokenSecret string) (uuid.UUID, error) {
 		func(token *jwt.Token) (any, error) {
 			return []byte(tokenSecret), nil
 		})
-
 	if err != nil {
-		return uuid.UUID{}, err
-	} else if claims, ok := token.Claims.(*jwt.RegisteredClaims); ok {
+		return uuid.UUID{}, fmt.Errorf("Error parsing provided token string: %w\n", err)
+	}
+
+	if claims, ok := token.Claims.(*jwt.RegisteredClaims); ok {
 		userID, err := uuid.Parse(claims.Subject)
 		if err != nil {
-			return uuid.UUID{}, err
+			return uuid.UUID{}, fmt.Errorf("Error parsing and retrieving Subject: %w\n", err)
 		}
 		return userID, nil
-	} else {
-		return uuid.UUID{}, nil
 	}
+
+	return uuid.UUID{}, errors.New("Token Claim not a registered claim\n")
 }
 
 func HashPassword(password string) (string, error) {
