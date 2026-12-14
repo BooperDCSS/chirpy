@@ -2,12 +2,69 @@ package main
 
 import (
 	"fmt"
+	"net/http/httptest"
 	"testing"
 	"time"
-	"uuid"
 
 	"github.com/BooperDCSS/chirpy/internal/auth"
+	"github.com/google/uuid"
 )
+
+func TestRefreshToken(t *testing.T) {
+	t.Run("Generate a refresh token", func(t *testing.T) {
+		token := auth.MakeRefreshToken()
+		fmt.Println(token)
+	})
+}
+
+func TestAuthHeader(t *testing.T) {
+	t.Run("Return bearer token", func(t *testing.T) {
+		authToken := "Bearer somemagicalkey"
+		want := "somemagicalkey"
+
+		req := httptest.NewRequest("POST", "http://localhost:8080/", nil)
+		req.Header.Add("Authorization", authToken)
+
+		bearerToken, err := auth.GetBearerToken(req.Header)
+		if err != nil {
+			t.Errorf("cannot retriever bearer token: %q", err)
+		}
+
+		assertCleanKey(t, bearerToken, want)
+		fmt.Println("Bearer token received: " + bearerToken)
+
+	})
+
+	t.Run("No authorization header", func(t *testing.T) {
+		req := httptest.NewRequest("POST", "http://localhost:8080", nil)
+		_, err := auth.GetBearerToken(req.Header)
+		if err == nil {
+			t.Errorf("something's wrong: %v, no authorization header, but no error", err)
+		}
+
+		fmt.Printf("failed successfully: %v\n", err)
+
+	})
+
+	t.Run("Token doesn't match", func(t *testing.T) {
+		authToken := "Bearer thisisthewrongkey"
+		want := "oneringtorulethemall"
+
+		req := httptest.NewRequest("POST", "http://localhost:8080", nil)
+		req.Header.Add("Authorization", authToken)
+
+		bearerToken, err := auth.GetBearerToken(req.Header)
+		if err != nil {
+			t.Errorf("cannot retrieve bearer token: %q", err)
+		}
+
+		if bearerToken == want {
+			t.Errorf("something went wrong; bearer token = %q", bearerToken)
+		}
+
+		fmt.Println("Successfully failed: tokens do not match")
+	})
+}
 
 func TestJWT(t *testing.T) {
 	t.Run("Generate and validate JWT", func(t *testing.T) {
@@ -29,6 +86,7 @@ func TestJWT(t *testing.T) {
 		got := userID
 
 		assertJWTWorked(t, got, want)
+		fmt.Println("Matching UUIDs; JWT generated and validated")
 	})
 
 	t.Run("Incorrect secret for JWT", func(t *testing.T) {
@@ -46,7 +104,7 @@ func TestJWT(t *testing.T) {
 			t.Errorf("This shouldn't work: secrets do not match for %v", userID)
 		}
 
-		fmt.Printf("Anticipated error triggered: %v", err)
+		fmt.Println("Failed successfully: incorrect JWT secret.")
 	})
 
 	t.Run("JWT time has expired", func(t *testing.T) {
@@ -68,7 +126,7 @@ func TestJWT(t *testing.T) {
 			t.Errorf("This shouldn't work. Time limit expired for %v\n", userID)
 		}
 
-		fmt.Printf("Anticipated error triggered: %v", err)
+		fmt.Println("Failed successfully: JWT time expired.")
 
 	})
 
@@ -146,5 +204,12 @@ func assertJWTWorked(t testing.TB, got, want uuid.UUID) {
 	t.Helper()
 	if got != want {
 		t.Errorf("JWT validation failed.\nGot: %v\nWant: %v\n", got, want)
+	}
+}
+
+func assertCleanKey(t testing.TB, received, desired string) {
+	t.Helper()
+	if received != desired {
+		t.Errorf("received key: %q, desired key: %q - NO MATCH", received, desired)
 	}
 }

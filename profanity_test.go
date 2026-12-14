@@ -40,7 +40,7 @@ func TestRemoveProfanity(t *testing.T) {
 	t.Run("Checking kerfuffle!", func(t *testing.T) {
 		got := removeProfanity("I dislike how you kerfuffle!", filter)
 		want := "I dislike how you kerfuffle!"
-		fmt.Println("Got :" + got)
+		fmt.Println("Got: " + got)
 
 		assertCorrectMessage(t, got, want)
 	})

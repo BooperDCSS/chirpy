@@ -8,15 +8,15 @@ import (
 	"unicode/utf8"
 )
 
-func getUserPWRequest(r *http.Request) (userPWRequest, error) {
+func getRequest(r *http.Request) (UserRequestData, error) {
 
 	decoder := json.NewDecoder(r.Body)
-	req := userPWRequest{}
+	req := UserRequestData{}
 	err := decoder.Decode(&req)
 	if err != nil {
-		return userPWRequest{}, errors.New("Could not decode user data from request.")
+		return UserRequestData{}, errors.New("Could not decode user data from request.")
 	} else if len(req.Password) < 5 {
-		return userPWRequest{}, errors.New("Password is required; must be at least 5 characters long.")
+		return UserRequestData{}, errors.New("Password is required; must be at least 5 characters long.")
 	}
 
 	return req, nil

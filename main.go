@@ -14,8 +14,6 @@ import (
 )
 
 func main() {
-	const port = "8080"
-	rootPath := "."
 
 	err := godotenv.Load()
 	if err != nil {
@@ -23,19 +21,28 @@ func main() {
 	}
 
 	dbURL := os.Getenv("DB_URL")
+	if dbURL == "" {
+		log.Fatal("No DB_URL set")
+	}
 
-	db, err := sql.Open("postgres", dbURL)
-	dbQueries := database.New(db)
 	platform := os.Getenv("PLATFORM")
-
 	if platform == "" {
 		log.Fatal("Must set PLATFORM variable in env")
 	}
+
+	secret := os.Getenv("SECRET")
+	if secret == "" {
+		log.Fatal("No SECRET set for database")
+	}
+
+	db, err := sql.Open("postgres", dbURL)
+	dbQueries := database.New(db)
 
 	apiCfg := &apiConfig{
 		fileserverHits: atomic.Int32{},
 		dbQueries:      dbQueries,
 		platform:       platform,
+		secret:         secret,
 	}
 
 	mux := http.NewServeMux()

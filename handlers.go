@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"time"
 	"unicode/utf8"
 
 	"github.com/BooperDCSS/chirpy/internal/auth"
@@ -23,7 +24,7 @@ func handlerCheckReady(w http.ResponseWriter, r *http.Request) {
 
 func (cfg *apiConfig) handlerLogin(w http.ResponseWriter, r *http.Request) {
 
-	req, err := getUserPWRequest(r)
+	req, err := getRequest(r)
 	if err != nil {
 		respondWithError(w,
 			http.StatusBadRequest,
@@ -50,11 +51,27 @@ func (cfg *apiConfig) handlerLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	newUserData := NewUserJSONResponse{
-		ID:        dbUser.ID,
-		CreatedAt: dbUser.CreatedAt,
-		UpdatedAt: dbUser.UpdatedAt,
-		Email:     dbUser.Email,
+	expireDuration := time.Hour
+	if req.Expires > 0 && req.Expires < 3600 {
+		expireDuration = time.Duration(req.Expires) * time.Second
+	}
+
+	tokenString, err := auth.MakeJWT(dbUser.ID, cfg.secret, expireDuration)
+	if err != nil {
+		respondWithError(w,
+			http.StatusBadRequest,
+			"unable to generate JWT",
+			err)
+	}
+
+	newUserData := LoginJSONResponse{
+		NewUserJSONResponse: NewUserJSONResponse{
+			ID:        dbUser.ID,
+			CreatedAt: dbUser.CreatedAt,
+			UpdatedAt: dbUser.UpdatedAt,
+			Email:     dbUser.Email,
+		},
+		Token: tokenString,
 	}
 
 	respondWithJSON(w, http.StatusOK, newUserData)
@@ -79,7 +96,7 @@ func (cfg *apiConfig) handlerGetOneChirp(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	chirpInfo := validChirpSavedReply{
+	chirpInfo := ValidChirpSavedReply{
 		ID:        chirp.ID,
 		CreatedAt: chirp.CreatedAt,
 		UpdatedAt: chirp.UpdatedAt,
@@ -101,11 +118,11 @@ func (cfg *apiConfig) handlerGetChirps(w http.ResponseWriter, r *http.Request) {
 			err)
 	}
 
-	chirpCollection := []validChirpSavedReply{}
+	chirpCollection := []ValidChirpSavedReply{}
 
 	for _, chirpData := range savedChirps {
 
-		responseToUser := validChirpSavedReply{
+		responseToUser := ValidChirpSavedReply{
 			ID:        chirpData.ID,
 			CreatedAt: chirpData.CreatedAt,
 			UpdatedAt: chirpData.UpdatedAt,
@@ -122,12 +139,27 @@ func (cfg *apiConfig) handlerGetChirps(w http.ResponseWriter, r *http.Request) {
 func (cfg *apiConfig) handlerSaveChirp(w http.ResponseWriter, r *http.Request) {
 
 	req := struct {
-		Body   string    `json:"body"`
-		UserID uuid.UUID `json:"user_id"`
+		Body string `json:"body"`
 	}{}
 
+	userToken, err := auth.GetBearerToken(r.Header)
+	if err != nil {
+		respondWithError(w,
+			http.StatusUnauthorized,
+			"user token unreadable",
+			err)
+	}
+
+	userID, err := auth.ValidateJWT(userToken, cfg.secret)
+	if err != nil {
+		respondWithError(w,
+			http.StatusUnauthorized,
+			"unauthorized user",
+			err)
+	}
+
 	decoder := json.NewDecoder(r.Body)
-	err := decoder.Decode(&req)
+	err = decoder.Decode(&req)
 	if err != nil {
 		respondWithError(w,
 			http.StatusBadRequest,
@@ -148,7 +180,7 @@ func (cfg *apiConfig) handlerSaveChirp(w http.ResponseWriter, r *http.Request) {
 
 	saveParams := database.SaveChirpParams{
 		Body:   req.Body,
-		UserID: req.UserID,
+		UserID: userID,
 	}
 
 	savedChirp, err := cfg.dbQueries.SaveChirp(r.Context(), saveParams)
@@ -160,7 +192,7 @@ func (cfg *apiConfig) handlerSaveChirp(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	responseToUser := validChirpSavedReply{
+	responseToUser := ValidChirpSavedReply{
 		ID:        savedChirp.ID,
 		CreatedAt: savedChirp.CreatedAt,
 		UpdatedAt: savedChirp.UpdatedAt,
@@ -173,7 +205,7 @@ func (cfg *apiConfig) handlerSaveChirp(w http.ResponseWriter, r *http.Request) {
 
 func (cfg *apiConfig) handlerCreateUser(w http.ResponseWriter, r *http.Request) {
 
-	req, err := getUserPWRequest(r)
+	req, err := getRequest(r)
 	if err != nil {
 		respondWithError(w,
 			http.StatusBadRequest,
