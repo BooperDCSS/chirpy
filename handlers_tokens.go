@@ -18,7 +18,7 @@ func (cfg *apiConfig) handlerRevokeRefresh(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	revokedTime, err := cfg.dbQueries.RevokeRefreshToken(r.Context(), bearerToken)
+	refreshToken, err := cfg.dbQueries.RevokeRefreshToken(r.Context(), bearerToken)
 	if err != nil {
 		respondWithError(w,
 			http.StatusInternalServerError,
@@ -27,7 +27,7 @@ func (cfg *apiConfig) handlerRevokeRefresh(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	log.Println("Refresh token revoked at " + revokedTime.Time.String())
+	log.Println("Refresh token revoked at " + refreshToken.RevokedAt.Time.String())
 
 	w.Header().Set("Content-Length", "0")
 	w.WriteHeader(http.StatusNoContent)
@@ -35,6 +35,7 @@ func (cfg *apiConfig) handlerRevokeRefresh(w http.ResponseWriter, r *http.Reques
 }
 
 func (cfg *apiConfig) handlerRefreshAccess(w http.ResponseWriter, r *http.Request) {
+
 	bearerToken, err := auth.GetBearerToken(r.Header)
 	if err != nil {
 		respondWithError(w,
@@ -43,8 +44,8 @@ func (cfg *apiConfig) handlerRefreshAccess(w http.ResponseWriter, r *http.Reques
 			err)
 	}
 
-	userRefreshData, err := cfg.dbQueries.GetUserFromRefreshToken(r.Context(), bearerToken)
-	if err != nil || userRefreshData.RevokedAt.Valid {
+	user, err := cfg.dbQueries.GetUserFromRefreshToken(r.Context(), bearerToken)
+	if err != nil {
 		respondWithError(w,
 			http.StatusUnauthorized,
 			"unauthorized user",
@@ -52,13 +53,17 @@ func (cfg *apiConfig) handlerRefreshAccess(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	newAccessToken, err := auth.MakeJWT(userRefreshData.UserID, cfg.secret, time.Hour)
+	newAccessToken, err := auth.MakeJWT(user.ID, cfg.secret, time.Hour)
 	if err != nil {
 		respondWithError(w,
 			http.StatusInternalServerError,
 			"could not refresh access token.",
 			err)
 		return
+	}
+
+	type RefreshedAccessToken struct {
+		Token string `json:"token"`
 	}
 
 	respondWithJSON(w, http.StatusOK, RefreshedAccessToken{Token: newAccessToken})

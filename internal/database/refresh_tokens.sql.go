@@ -16,22 +16,26 @@ import (
 const getUserFromRefreshToken = `-- name: GetUserFromRefreshToken :one
 
 SELECT
-    user_ID, revoked_at
+    users.id, users.created_at, users.updated_at, users.email, users.hashed_password
 FROM
-    refresh_tokens
+    users
+INNER JOIN refresh_tokens ON users.id = refresh_tokens.user_ID
 WHERE
-    token = $1
+    refresh_tokens.token = $1
+AND revoked_at IS NULL
+AND expires_at > NOW()
 `
 
-type GetUserFromRefreshTokenRow struct {
-	UserID    uuid.UUID
-	RevokedAt sql.NullTime
-}
-
-func (q *Queries) GetUserFromRefreshToken(ctx context.Context, token string) (GetUserFromRefreshTokenRow, error) {
+func (q *Queries) GetUserFromRefreshToken(ctx context.Context, token string) (User, error) {
 	row := q.db.QueryRowContext(ctx, getUserFromRefreshToken, token)
-	var i GetUserFromRefreshTokenRow
-	err := row.Scan(&i.UserID, &i.RevokedAt)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.Email,
+		&i.HashedPassword,
+	)
 	return i, err
 }
 
@@ -44,14 +48,21 @@ SET
 WHERE
     token = $1
 RETURNING
-    revoked_at
+    token, created_at, updated_at, user_id, expires_at, revoked_at
 `
 
-func (q *Queries) RevokeRefreshToken(ctx context.Context, token string) (sql.NullTime, error) {
+func (q *Queries) RevokeRefreshToken(ctx context.Context, token string) (RefreshToken, error) {
 	row := q.db.QueryRowContext(ctx, revokeRefreshToken, token)
-	var revoked_at sql.NullTime
-	err := row.Scan(&revoked_at)
-	return revoked_at, err
+	var i RefreshToken
+	err := row.Scan(
+		&i.Token,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.UserID,
+		&i.ExpiresAt,
+		&i.RevokedAt,
+	)
+	return i, err
 }
 
 const storeRefreshToken = `-- name: StoreRefreshToken :one

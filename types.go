@@ -19,9 +19,6 @@ type LoginJSONResponse struct {
 	RefreshToken string `json:"refresh_token"`
 }
 
-type RefreshedAccessToken struct {
-	Token string `json:"token"`
-}
 
 type ValidChirpSavedReply struct {
 	ID        uuid.UUID `json:"id"`

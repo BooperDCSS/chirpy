@@ -21,11 +21,14 @@ RETURNING *;
 -- name: GetUserFromRefreshToken :one
 
 SELECT
-    user_ID, revoked_at
+    users.*
 FROM
-    refresh_tokens
+    users
+INNER JOIN refresh_tokens ON users.id = refresh_tokens.user_ID
 WHERE
-    token = $1;
+    refresh_tokens.token = $1
+AND revoked_at IS NULL
+AND expires_at > NOW();
 
 -- name: RevokeRefreshToken :one
 
@@ -36,4 +39,4 @@ SET
 WHERE
     token = $1
 RETURNING
-    revoked_at;
+    *;
