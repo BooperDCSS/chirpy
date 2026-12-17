@@ -1,0 +1,139 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"unicode/utf8"
+
+	"github.com/BooperDCSS/chirpy/internal/auth"
+	"github.com/BooperDCSS/chirpy/internal/database"
+	"github.com/google/uuid"
+)
+
+func (cfg *apiConfig) handlerGetOneChirp(w http.ResponseWriter, r *http.Request) {
+
+	chirpID, err := uuid.Parse(r.PathValue("chirpID"))
+	if err != nil {
+		respondWithError(w,
+			http.StatusBadRequest,
+			"unable to parse chirp ID; check log",
+			err)
+	}
+
+	chirp, err := cfg.dbQueries.GetOneChirp(r.Context(), chirpID)
+	if err != nil {
+		respondWithError(w,
+			http.StatusNotFound,
+			"unable to retrieve chirp based on ID; check that ID is correct",
+			err)
+		return
+	}
+
+	chirpInfo := ValidChirpSavedReply{
+		ID:        chirp.ID,
+		CreatedAt: chirp.CreatedAt,
+		UpdatedAt: chirp.UpdatedAt,
+		Body:      chirp.Body,
+		UserID:    chirp.UserID,
+	}
+
+	respondWithJSON(w, http.StatusOK, chirpInfo)
+
+}
+
+func (cfg *apiConfig) handlerGetChirps(w http.ResponseWriter, r *http.Request) {
+
+	savedChirps, err := cfg.dbQueries.GetAllChirps(r.Context())
+	if err != nil {
+		respondWithError(w,
+			http.StatusBadRequest,
+			"bad request: unable to retrieve chirps from database",
+			err)
+	}
+
+	chirpCollection := []ValidChirpSavedReply{}
+
+	for _, chirpData := range savedChirps {
+
+		responseToUser := ValidChirpSavedReply{
+			ID:        chirpData.ID,
+			CreatedAt: chirpData.CreatedAt,
+			UpdatedAt: chirpData.UpdatedAt,
+			Body:      chirpData.Body,
+			UserID:    chirpData.UserID,
+		}
+
+		chirpCollection = append(chirpCollection, responseToUser)
+	}
+
+	respondWithJSON(w, http.StatusOK, chirpCollection)
+}
+
+func (cfg *apiConfig) handlerSaveChirp(w http.ResponseWriter, r *http.Request) {
+
+	req := struct {
+		Body string `json:"body"`
+	}{}
+
+	userToken, err := auth.GetBearerToken(r.Header)
+	if err != nil {
+		respondWithError(w,
+			http.StatusUnauthorized,
+			"user token unreadable",
+			err)
+	}
+
+	userID, err := auth.ValidateJWT(userToken, cfg.secret)
+	if err != nil {
+		respondWithError(w,
+			http.StatusUnauthorized,
+			"unauthorized user",
+			err)
+		return
+	}
+
+	decoder := json.NewDecoder(r.Body)
+	err = decoder.Decode(&req)
+	if err != nil {
+		respondWithError(w,
+			http.StatusBadRequest,
+			"bad request: can't decode payload",
+			err)
+		return
+	}
+
+	req.Body, err = validateChirp(req.Body)
+	if err != nil {
+		respondWithError(w,
+			http.StatusBadRequest,
+			fmt.Sprintf("chirp %d chars... ",
+				utf8.RuneCountInString(req.Body)),
+			err)
+		return
+	}
+
+	saveParams := database.SaveChirpParams{
+		Body:   req.Body,
+		UserID: userID,
+	}
+
+	savedChirp, err := cfg.dbQueries.SaveChirp(r.Context(), saveParams)
+	if err != nil {
+		respondWithError(w,
+			http.StatusBadRequest,
+			"bad request: can't save chirp",
+			err)
+		return
+	}
+
+	responseToUser := ValidChirpSavedReply{
+		ID:        savedChirp.ID,
+		CreatedAt: savedChirp.CreatedAt,
+		UpdatedAt: savedChirp.UpdatedAt,
+		Body:      savedChirp.Body,
+		UserID:    savedChirp.UserID,
+	}
+
+	respondWithJSON(w, http.StatusCreated, responseToUser)
+}

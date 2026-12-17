@@ -50,13 +50,15 @@ func main() {
 	handlerApp := http.StripPrefix("/app", http.FileServer(http.Dir(rootPath)))
 	mux.Handle("/app/", apiCfg.middlewareMetricsInc(handlerApp))
 
-	mux.HandleFunc("GET /api/healthz", handlerCheckReady)
 	mux.HandleFunc("GET /admin/metrics", apiCfg.handlerMetrics)
 	mux.HandleFunc("POST /admin/reset", apiCfg.handlerReset)
 	mux.HandleFunc("GET /api/chirps", apiCfg.handlerGetChirps)
 	mux.HandleFunc("GET /api/chirps/{chirpID}", apiCfg.handlerGetOneChirp)
 	mux.HandleFunc("POST /api/chirps", apiCfg.handlerSaveChirp)
+	mux.HandleFunc("GET /api/healthz", handlerCheckReady)
 	mux.HandleFunc("POST /api/login", apiCfg.handlerLogin)
+	mux.HandleFunc("POST /api/refresh", apiCfg.handlerRefreshAccess)
+	mux.HandleFunc("POST /api/revoke", apiCfg.handlerRevokeRefresh)
 	mux.HandleFunc("POST /api/users", apiCfg.handlerCreateUser)
 
 	myServer := &http.Server{

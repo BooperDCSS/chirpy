@@ -15,6 +15,11 @@ type NewUserJSONResponse struct {
 
 type LoginJSONResponse struct {
 	NewUserJSONResponse
+	Token        string `json:"token"`
+	RefreshToken string `json:"refresh_token"`
+}
+
+type RefreshedAccessToken struct {
 	Token string `json:"token"`
 }
 
@@ -26,8 +31,7 @@ type ValidChirpSavedReply struct {
 	UserID    uuid.UUID `json:"user_id"`
 }
 
-type UserRequestData struct {
+type UserData struct {
 	Password string `json:"password"`
 	Email    string `json:"email"`
-	Expires  int    `json:"expires_in_seconds"`
 }
