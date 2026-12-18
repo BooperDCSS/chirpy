@@ -76,7 +76,7 @@ func (cfg *apiConfig) handlerSaveChirp(w http.ResponseWriter, r *http.Request) {
 		Body string `json:"body"`
 	}{}
 
-	userToken, err := auth.GetBearerToken(r.Header)
+	authToken, err := auth.GetBearerToken(r.Header)
 	if err != nil {
 		respondWithError(w,
 			http.StatusUnauthorized,
@@ -84,7 +84,7 @@ func (cfg *apiConfig) handlerSaveChirp(w http.ResponseWriter, r *http.Request) {
 			err)
 	}
 
-	userID, err := auth.ValidateJWT(userToken, cfg.secret)
+	userID, err := auth.ValidateJWT(authToken, cfg.secret)
 	if err != nil {
 		respondWithError(w,
 			http.StatusUnauthorized,

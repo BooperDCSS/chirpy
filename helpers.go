@@ -14,7 +14,7 @@ import (
 	"github.com/google/uuid"
 )
 
-func (cfg *apiConfig) processTokens(
+func (cfg *apiConfig) generateTokens(
 	userID uuid.UUID,
 	w http.ResponseWriter,
 	r *http.Request) (string, string, error) {
@@ -49,15 +49,15 @@ func (cfg *apiConfig) processTokens(
 	return accessToken, refreshTokenData.Token, nil
 }
 
-func getRequest(r *http.Request) (UserData, error) {
+func decodeUserPWEmail(r *http.Request) (UserPWEmail, error) {
 
 	decoder := json.NewDecoder(r.Body)
-	req := UserData{}
+	req := UserPWEmail{}
 	err := decoder.Decode(&req)
 	if err != nil {
-		return UserData{}, errors.New("could not decode user data from request.")
+		return UserPWEmail{}, errors.New("could not decode user data from request.")
 	} else if len(req.Password) < 5 {
-		return UserData{}, errors.New("password is required; must be at least 5 characters long.")
+		return UserPWEmail{}, errors.New("password is required; must be at least 5 characters long.")
 	}
 
 	return req, nil

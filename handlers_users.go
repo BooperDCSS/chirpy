@@ -7,9 +7,71 @@ import (
 	"github.com/BooperDCSS/chirpy/internal/database"
 )
 
+func (cfg *apiConfig) handlerUpdateUser(w http.ResponseWriter, r *http.Request) {
+
+	authToken, err := auth.GetBearerToken(r.Header)
+	if err != nil {
+		respondWithError(w,
+			http.StatusUnauthorized,
+			"user token unreadable or not provided",
+			err)
+		return
+	}
+
+	userID, err := auth.ValidateJWT(authToken, cfg.secret)
+	if err != nil {
+		respondWithError(w,
+			http.StatusUnauthorized,
+			"unauthorized user",
+			err)
+		return
+	}
+
+	req, err := decodeUserPWEmail(r)
+	if err != nil {
+		respondWithError(w,
+			http.StatusBadRequest,
+			"error retrieving user email/pw request.",
+			err)
+		return
+	}
+
+	newPW, err := auth.HashPassword(req.Password)
+	if err != nil {
+		respondWithError(w,
+			http.StatusBadRequest,
+			"could not hash provided password",
+			err)
+		return
+	}
+
+	updateParams := database.UpdateUserParams{
+		ID:             userID,
+		Email:          req.Email,
+		HashedPassword: newPW,
+	}
+
+	updatedUser, err := cfg.dbQueries.UpdateUser(r.Context(), updateParams)
+	if err != nil {
+		respondWithError(w,
+			http.StatusInternalServerError,
+			"error updating user.",
+			err)
+		return
+	}
+
+	respondWithJSON(w, http.StatusOK, UserJSONResponse{
+		ID:        updatedUser.ID,
+		CreatedAt: updatedUser.CreatedAt,
+		UpdatedAt: updatedUser.UpdatedAt,
+		Email:     updatedUser.Email,
+	})
+
+}
+
 func (cfg *apiConfig) handlerLogin(w http.ResponseWriter, r *http.Request) {
 
-	req, err := getRequest(r)
+	req, err := decodeUserPWEmail(r)
 	if err != nil {
 		respondWithError(w,
 			http.StatusBadRequest,
@@ -36,7 +98,7 @@ func (cfg *apiConfig) handlerLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	accessToken, refreshToken, err := cfg.processTokens(dbUser.ID, w, r)
+	accessToken, refreshToken, err := cfg.generateTokens(dbUser.ID, w, r)
 	if err != nil {
 		return
 	}
@@ -56,7 +118,7 @@ func (cfg *apiConfig) handlerLogin(w http.ResponseWriter, r *http.Request) {
 
 func (cfg *apiConfig) handlerCreateUser(w http.ResponseWriter, r *http.Request) {
 
-	req, err := getRequest(r)
+	req, err := decodeUserPWEmail(r)
 	if err != nil {
 		respondWithError(w,
 			http.StatusBadRequest,
@@ -83,7 +145,7 @@ func (cfg *apiConfig) handlerCreateUser(w http.ResponseWriter, r *http.Request) 
 		respondWithError(w, http.StatusBadRequest, "Error creating user... ", err)
 	}
 
-	newUserData := NewUserJSONResponse{
+	newUserData := UserJSONResponse{
 		ID:        dbUserData.ID,
 		CreatedAt: dbUserData.CreatedAt,
 		UpdatedAt: dbUserData.UpdatedAt,

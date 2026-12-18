@@ -6,7 +6,7 @@ import (
 	"github.com/google/uuid"
 )
 
-type NewUserJSONResponse struct {
+type UserJSONResponse struct {
 	ID        uuid.UUID `json:"id"`
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
@@ -14,11 +14,10 @@ type NewUserJSONResponse struct {
 }
 
 type LoginJSONResponse struct {
-	NewUserJSONResponse
+	UserJSONResponse
 	Token        string `json:"token"`
 	RefreshToken string `json:"refresh_token"`
 }
-
 
 type ValidChirpSavedReply struct {
 	ID        uuid.UUID `json:"id"`
@@ -28,7 +27,7 @@ type ValidChirpSavedReply struct {
 	UserID    uuid.UUID `json:"user_id"`
 }
 
-type UserData struct {
+type UserPWEmail struct {
 	Password string `json:"password"`
 	Email    string `json:"email"`
 }
