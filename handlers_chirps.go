@@ -11,6 +11,51 @@ import (
 	"github.com/google/uuid"
 )
 
+func (cfg *apiConfig) handlerDeleteOneChirp(w http.ResponseWriter, r *http.Request) {
+	userID, ok := cfg.authorizeUser(w, r)
+	if !ok {
+		return
+	}
+
+	chirpID, err := uuid.Parse(r.PathValue("chirpID"))
+	if err != nil {
+		respondWithError(w,
+			http.StatusBadRequest,
+			"couldn't parse chirp ID in URL",
+			err)
+		return
+	}
+
+	chirp, err := cfg.dbQueries.GetOneChirp(r.Context(), chirpID)
+	if err != nil {
+		respondWithError(w,
+			http.StatusNotFound,
+			"chirp not found",
+			err)
+		return
+	}
+
+	if chirp.UserID != userID {
+		respondWithError(w,
+			http.StatusForbidden,
+			"user forbidden from deleting at this endpoint",
+			err)
+		return
+	}
+
+	if err = cfg.dbQueries.DeleteChirpByID(r.Context(), chirpID); err != nil {
+		respondWithError(w,
+			http.StatusInternalServerError,
+			"deleting chirp",
+			err)
+		return
+	} else {
+		w.Header().Set("Content-Length", "0")
+		w.WriteHeader(http.StatusNoContent)
+	}
+
+}
+
 func (cfg *apiConfig) handlerGetOneChirp(w http.ResponseWriter, r *http.Request) {
 
 	chirpID, err := uuid.Parse(r.PathValue("chirpID"))

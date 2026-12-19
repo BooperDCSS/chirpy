@@ -8,22 +8,8 @@ import (
 )
 
 func (cfg *apiConfig) handlerUpdateUser(w http.ResponseWriter, r *http.Request) {
-
-	authToken, err := auth.GetBearerToken(r.Header)
-	if err != nil {
-		respondWithError(w,
-			http.StatusUnauthorized,
-			"user token unreadable or not provided",
-			err)
-		return
-	}
-
-	userID, err := auth.ValidateJWT(authToken, cfg.secret)
-	if err != nil {
-		respondWithError(w,
-			http.StatusUnauthorized,
-			"unauthorized user",
-			err)
+	userID, ok := cfg.authorizeUser(w, r)
+	if !ok {
 		return
 	}
 

@@ -11,6 +11,19 @@ import (
 	"github.com/google/uuid"
 )
 
+const deleteChirpByID = `-- name: DeleteChirpByID :exec
+
+DELETE FROM
+    chirps
+WHERE
+    id = $1
+`
+
+func (q *Queries) DeleteChirpByID(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.ExecContext(ctx, deleteChirpByID, id)
+	return err
+}
+
 const getAllChirps = `-- name: GetAllChirps :many
 
 SELECT

@@ -14,6 +14,29 @@ import (
 	"github.com/google/uuid"
 )
 
+func (cfg *apiConfig) authorizeUser(w http.ResponseWriter, r *http.Request) (uuid.UUID, bool) {
+
+	authToken, err := auth.GetBearerToken(r.Header)
+	if err != nil {
+		respondWithError(w,
+			http.StatusUnauthorized,
+			"user token unreadable or not provided",
+			err)
+		return uuid.Nil, false
+	}
+
+	userID, err := auth.ValidateJWT(authToken, cfg.secret)
+	if err != nil {
+		respondWithError(w,
+			http.StatusUnauthorized,
+			"unauthorized user",
+			err)
+		return uuid.Nil, false
+	}
+
+	return userID, true
+}
+
 func (cfg *apiConfig) generateTokens(
 	userID uuid.UUID,
 	w http.ResponseWriter,
