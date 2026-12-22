@@ -1,11 +1,54 @@
 package main
 
 import (
+	"encoding/json"
+	"log"
 	"net/http"
 
 	"github.com/BooperDCSS/chirpy/internal/auth"
 	"github.com/BooperDCSS/chirpy/internal/database"
+	"github.com/google/uuid"
 )
+
+func (cfg *apiConfig) handlerPromoteRed(w http.ResponseWriter, r *http.Request) {
+	type PromoteRequest struct {
+		Event string `json:"event"`
+		Data  struct {
+			UserID uuid.UUID `json:"user_id"`
+		} `json:"data"`
+	}
+
+	decoder := json.NewDecoder(r.Body)
+	req := PromoteRequest{}
+	err := decoder.Decode(&req)
+	if err != nil {
+		respondWithError(w,
+			http.StatusBadRequest,
+			"unable to decode request for promotion",
+			err)
+		return
+	}
+
+	if req.Event != "user.upgraded" {
+		w.Header().Set("Content-Length", "0")
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+
+	promotedUser, err := cfg.dbQueries.PromoteUserToRed(r.Context(), uuid.UUID(req.Data.UserID))
+	if err != nil {
+		respondWithError(w,
+			http.StatusNotFound,
+			"no user found",
+			err)
+		return
+	}
+
+	log.Printf("User: %q, chirpy red: %v", promotedUser.ID, promotedUser.IsChirpyRed)
+
+	w.Header().Set("Content-Length", "0")
+	w.WriteHeader(http.StatusNoContent)
+}
 
 func (cfg *apiConfig) handlerUpdateUser(w http.ResponseWriter, r *http.Request) {
 	userID, ok := cfg.authorizeUser(w, r)
@@ -51,6 +94,7 @@ func (cfg *apiConfig) handlerUpdateUser(w http.ResponseWriter, r *http.Request) 
 		CreatedAt: updatedUser.CreatedAt,
 		UpdatedAt: updatedUser.UpdatedAt,
 		Email:     updatedUser.Email,
+		ChirpyRed: updatedUser.IsChirpyRed,
 	})
 
 }
@@ -95,6 +139,7 @@ func (cfg *apiConfig) handlerLogin(w http.ResponseWriter, r *http.Request) {
 		CreatedAt:    dbUser.CreatedAt,
 		UpdatedAt:    dbUser.UpdatedAt,
 		Email:        dbUser.Email,
+		ChirpyRed:    dbUser.IsChirpyRed,
 		Token:        accessToken,
 		RefreshToken: refreshToken,
 	}
@@ -136,6 +181,7 @@ func (cfg *apiConfig) handlerCreateUser(w http.ResponseWriter, r *http.Request) 
 		CreatedAt: dbUserData.CreatedAt,
 		UpdatedAt: dbUserData.UpdatedAt,
 		Email:     dbUserData.Email,
+		ChirpyRed: dbUserData.IsChirpyRed,
 	}
 
 	respondWithJSON(w, http.StatusCreated, newUserData)

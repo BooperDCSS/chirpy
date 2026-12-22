@@ -58,6 +58,7 @@ func main() {
 	mux.HandleFunc("POST /api/chirps", apiCfg.handlerSaveChirp)
 	mux.HandleFunc("GET /api/healthz", handlerCheckReady)
 	mux.HandleFunc("POST /api/login", apiCfg.handlerLogin)
+	mux.HandleFunc("POST /api/polka/webhooks", apiCfg.handlerPromoteRed)
 	mux.HandleFunc("POST /api/refresh", apiCfg.handlerRefreshAccess)
 	mux.HandleFunc("POST /api/revoke", apiCfg.handlerRevokeRefresh)
 	mux.HandleFunc("POST /api/users", apiCfg.handlerCreateUser)
