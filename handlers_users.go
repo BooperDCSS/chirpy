@@ -18,9 +18,18 @@ func (cfg *apiConfig) handlerPromoteRed(w http.ResponseWriter, r *http.Request) 
 		} `json:"data"`
 	}
 
+	polkaAuthKey, err := auth.GetAPIKey(r.Header)
+	if err != nil || polkaAuthKey != cfg.polkaKey {
+		respondWithError(w,
+			http.StatusUnauthorized,
+			"unauthorized user",
+			err)
+		return
+	}
+
 	decoder := json.NewDecoder(r.Body)
 	req := PromoteRequest{}
-	err := decoder.Decode(&req)
+	err = decoder.Decode(&req)
 	if err != nil {
 		respondWithError(w,
 			http.StatusBadRequest,

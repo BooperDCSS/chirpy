@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"sort"
 	"unicode/utf8"
 
 	"github.com/BooperDCSS/chirpy/internal/auth"
@@ -89,12 +90,18 @@ func (cfg *apiConfig) handlerGetOneChirp(w http.ResponseWriter, r *http.Request)
 
 func (cfg *apiConfig) handlerGetChirps(w http.ResponseWriter, r *http.Request) {
 
+	if authorID := r.URL.Query().Get("author_id"); authorID != "" {
+		cfg.getAuthorsChirps(w, r, authorID)
+		return
+	}
+
 	savedChirps, err := cfg.dbQueries.GetAllChirps(r.Context())
 	if err != nil {
 		respondWithError(w,
 			http.StatusBadRequest,
 			"bad request: unable to retrieve chirps from database",
 			err)
+		return
 	}
 
 	chirpCollection := []ValidChirpSavedReply{}
@@ -110,6 +117,14 @@ func (cfg *apiConfig) handlerGetChirps(w http.ResponseWriter, r *http.Request) {
 		}
 
 		chirpCollection = append(chirpCollection, responseToUser)
+	}
+
+	if sortRequest := r.URL.Query().Get("sort"); sortRequest == "desc" {
+		sort.Slice(chirpCollection, func(i, j int) bool {
+			return chirpCollection[i].CreatedAt.After(chirpCollection[j].CreatedAt)
+		})
+		respondWithJSON(w, http.StatusOK, chirpCollection)
+		return
 	}
 
 	respondWithJSON(w, http.StatusOK, chirpCollection)

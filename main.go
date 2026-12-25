@@ -30,10 +30,12 @@ func main() {
 		log.Fatal("Must set PLATFORM variable in env")
 	}
 
-	secret := os.Getenv("SECRET")
-	if secret == "" {
+	secretValue := os.Getenv("SECRET")
+	if secretValue == "" {
 		log.Fatal("No SECRET set for database")
 	}
+
+	polkaKeyValue := os.Getenv("POLKA_KEY")
 
 	db, err := sql.Open("postgres", dbURL)
 	dbQueries := database.New(db)
@@ -42,7 +44,8 @@ func main() {
 		fileserverHits: atomic.Int32{},
 		dbQueries:      dbQueries,
 		platform:       platform,
-		secret:         secret,
+		secret:         secretValue,
+		polkaKey:       polkaKeyValue,
 	}
 
 	mux := http.NewServeMux()
@@ -53,9 +56,9 @@ func main() {
 	mux.HandleFunc("GET /admin/metrics", apiCfg.handlerMetrics)
 	mux.HandleFunc("POST /admin/reset", apiCfg.handlerReset)
 	mux.HandleFunc("GET /api/chirps", apiCfg.handlerGetChirps)
+	mux.HandleFunc("POST /api/chirps", apiCfg.handlerSaveChirp)
 	mux.HandleFunc("DELETE /api/chirps/{chirpID}", apiCfg.handlerDeleteOneChirp)
 	mux.HandleFunc("GET /api/chirps/{chirpID}", apiCfg.handlerGetOneChirp)
-	mux.HandleFunc("POST /api/chirps", apiCfg.handlerSaveChirp)
 	mux.HandleFunc("GET /api/healthz", handlerCheckReady)
 	mux.HandleFunc("POST /api/login", apiCfg.handlerLogin)
 	mux.HandleFunc("POST /api/polka/webhooks", apiCfg.handlerPromoteRed)

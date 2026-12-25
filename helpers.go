@@ -14,6 +14,39 @@ import (
 	"github.com/google/uuid"
 )
 
+func (cfg *apiConfig) getAuthorsChirps(w http.ResponseWriter, r *http.Request, authorID string) {
+
+	authorUUID, err := uuid.Parse(authorID)
+	if err != nil {
+		respondWithError(w,
+			http.StatusBadRequest,
+			"cannot parse user id",
+			err)
+	}
+
+	savedChirps, err := cfg.dbQueries.GetChirpsByAuthor(r.Context(), authorUUID)
+	if err != nil {
+		respondWithError(w,
+			http.StatusBadRequest,
+			"no chirps with that id",
+			err)
+	}
+
+	chirpCollection := []ValidChirpSavedReply{}
+
+	for _, chirpData := range savedChirps {
+		responseToUser := ValidChirpSavedReply{
+			ID:        chirpData.ID,
+			CreatedAt: chirpData.CreatedAt,
+			UpdatedAt: chirpData.UpdatedAt,
+			Body:      chirpData.Body,
+			UserID:    chirpData.UserID,
+		}
+		chirpCollection = append(chirpCollection, responseToUser)
+	}
+	respondWithJSON(w, http.StatusOK, chirpCollection)
+}
+
 func (cfg *apiConfig) authorizeUser(w http.ResponseWriter, r *http.Request) (uuid.UUID, bool) {
 
 	authToken, err := auth.GetBearerToken(r.Header)

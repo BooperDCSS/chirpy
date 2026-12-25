@@ -23,6 +23,20 @@ func MakeRefreshToken() string {
 	return hex.EncodeToString(token)
 }
 
+func GetAPIKey(headers http.Header) (string, error) {
+	authHeader := headers.Get("Authorization")
+	if authHeader == "" {
+		return "", errors.New("no authorization header in request")
+	}
+
+	splitAuthHeader := strings.Fields(authHeader)
+	if len(splitAuthHeader) != 2 || !strings.EqualFold(splitAuthHeader[0], "apikey") {
+		return "", errors.New("authorization header must use ApiKey scheme")
+	}
+
+	return splitAuthHeader[1], nil
+}
+
 func GetBearerToken(headers http.Header) (string, error) {
 	authHeader := headers.Get("Authorization")
 	if authHeader == "" {
