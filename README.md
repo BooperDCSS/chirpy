@@ -86,7 +86,101 @@ this is most likely
 `DB_URL="postgres://postgres:postgres@localhost:5432/chirpy?sslmode=disable"`
 2) PLATFORM. This should be set as `PLATFORM="dev"`
 3) SECRET. Generate using `openssl rand -base64 64`. Set the resulting
-string to the SECRET variable: `SECRET="<content of openssl output>"
+string to the SECRET variable: `SECRET="secret string goes here"`
 4) POLKA_KEY. This is a fictional API key provided by a fictional payment
 provider. For the purposes of the tutorial, this was set as
 `POLKA_KEY="f271c81ff7084ee5b99a5091b42d486eE"`
+
+## Clone the Repository
+
+Choose where you would like to store Chirpy. I tend to clone repositories to
+`~/src`, but `~/repos` or any other folder works:
+
+```bash
+git clone https://github.com/BooperDCSS/chirpy
+```
+
+This will create a folder for the project, e.g., `~/src/chirpy`.
+
+## Migrate the Database
+
+Install [Goose](https://github.com/pressly/goose):
+
+```bash
+go install github.com/pressly/goose/v3/cmd/goose@latest
+```
+
+Run `goose -version` from your terminal to ensure installation was
+successful. If you get a version number back, you're set.
+
+Change your directory to `chirpy/sql/schema` and migrate the
+database:
+
+```bash
+goose postgres "postgres://postgres:postgres@localhost:5432/chirpy" up
+```
+
+You should see the message `goose: successfully migrated database to version:
+5`. You are now ready to use Chirpy.
+
+# Running and Using Chirpy
+
+Chirpy is a server with limited functionality based on Boot.Dev's tutorial. You
+could run `go build` or `go install` from the project's root directory. The
+former builds an executable file in the project's root directory, the latter
+builds an executable in the GOBIN directory, which means you can run it from
+anywhere in your system.
+
+I recommend `go run .` instead. This will open a local server on port 8080,
+which is all you need to test the repository's functionality. Each of the
+following endpoints allows for different URL requests. A couple return web
+pages, but most interact with the PostgreSQL database and illustrate different
+fundamentals for server architecture.
+
+## `http://localhost:8080/app`
+
+Accepts:
+- GET
+
+Returns the `index.html` file from the root of the project. Pretend this is
+where you would log into Chirpy.
+
+## `/admin/metrics
+
+Accepts:
+- GET
+
+Chirpy counts the number of visits to each of its pages, providing a total at
+the `metrics` endpoint. Pretend this is where admin would get dashboard
+information about activity on Chirpy.
+
+## `/admin/reset`
+
+Accepts:
+- POST
+
+Resets the visitor count provided at `/admin/metrics`
+
+## `/api/chirps/{optional Chirp ID}`
+/
+Accepts:
+- GET
+- POST
+- DELETE
+
+A raw GET request to `/api/chirps` will return all messages stored in Chirpy's
+database. If you have a lot of these, using GET on this endpoint could become messy.
+
+POST requests require that a user already exist and have logged in, and that the
+request includes a valid bearer authorization token in the form `Authorization:
+Bearer <token>`. If those conditions are met, sending JSON in the form
+`{"body":"message here"}` will save the message to the PostgreSQL database along
+with the logged in user's ID, date and time data, and an ID for the post
+itself. A simple JSON response is returned.
+
+DELETE requests require reference to the post ID in the URL itself:
+`/api/chirps/{post_ID}`. If a post with that ID exists and the user is
+authorized to delete the post, Chirpy will return a 204 response. Otherwise,
+Chirpy will return an error.
+
+
