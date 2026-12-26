@@ -145,7 +145,7 @@ Accepts:
 Returns the `index.html` file from the root of the project. Pretend this is
 where you would log into Chirpy.
 
-## `/admin/metrics
+## `/admin/metrics`
 
 Accepts:
 - GET
@@ -162,25 +162,106 @@ Accepts:
 Resets the visitor count provided at `/admin/metrics`
 
 ## `/api/chirps/{optional Chirp ID}`
-/
+
 Accepts:
 - GET
 - POST
 - DELETE
 
 A raw GET request to `/api/chirps` will return all messages stored in Chirpy's
-database. If you have a lot of these, using GET on this endpoint could become messy.
+database. If you have a lot of these, using GET on this endpoint could become
+messy.
 
-POST requests require that a user already exist and have logged in, and that the
-request includes a valid bearer authorization token in the form `Authorization:
-Bearer <token>`. If those conditions are met, sending JSON in the form
-`{"body":"message here"}` will save the message to the PostgreSQL database along
-with the logged in user's ID, date and time data, and an ID for the post
-itself. A simple JSON response is returned.
+A GET request with the optional Chirp ID will return JSON including that Chirp
+ID, along with the body of the message, the associated user ID, and date/time
+data.
 
-DELETE requests require reference to the post ID in the URL itself:
-`/api/chirps/{post_ID}`. If a post with that ID exists and the user is
+POST requests are user-level requests. They require that a user already exist
+and have logged in, and that the request include a valid bearer authorization
+token in the form `Authorization: Bearer <token>` (supplied via an
+[Authorization
+Header](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Authorization). If
+those conditions are met, sending JSON in the form `{"body":"message here"}`
+will save the message to the PostgreSQL database along with the logged in user's
+ID, date and time data, and an ID for the post itself. A simple JSON response
+with that data is returned.
+
+DELETE requests require reference to the Chirp ID in the URL itself:
+`/api/chirps/{Chirp_ID}`. If a post with that ID exists and the user is
 authorized to delete the post, Chirpy will return a 204 response. Otherwise,
 Chirpy will return an error.
 
+## `/api/healthz`
 
+Accepts:
+- GET
+
+Returns a 200 response if the server is running as expected. If the server isn't
+running, your browser will return the usual "unable to connect" error.
+
+## `/api/login`
+
+ACCEPTS:
+- POST
+
+POST requests must be sent as JSON in the form `{"email":"example@hello.com",
+"password":"12345luggage"}`. If that email/password combination exists in the
+database, Chirpy generates a JWT Access Token and a Refresh Token which are
+returned along with a Chirpy subscription flag and other data as JSON. The
+tokens are used for authenticating and authorizing the user at other Chirpy end
+points.
+
+Passwords are stored as a hash.
+	
+## `/api/polka/webhooks`
+
+Accepts:
+- POST
+
+Uses the fake API key mentioned in the installation section. Intended as an end
+point for a payment processor called Polka. When a user pays for "Chirpy Red,"
+Polka sends JSON in the form `{"event": "event_type", "data": {"user_id":
+"id_number"}}`. If the event is `user.upgraded` and the user ID exists in the
+database, then a flag for Chirpy red is set, acknowleding the user as a paying memeber.
+
+## `/api/refresh`
+
+Accepts:
+- POST
+
+POST requests to `/api/refresh` will issue new access tokens to the user as long
+as the appropriate refresh token is supplied via an authorization header in the
+form `Authorization: Bearer <refresh-token>`. Because refresh tokens are issued
+on a per-user basis, Chirpy recognizes which user needs a new token
+automatically. If a refresh request is issued with an incorrect token (or
+without a token at all), Chirpy will return an error, otherwise it responds with
+the new token value via JSON.
+
+## `/api/revoke`
+
+Accepts:
+- POST
+
+POST requests at this endpoint require the same Authorization header as
+`/api/refresh`, but these revoke access for the user who holds that refresh
+token. This is obviously an admin endpoint meant to allow for the revocation of
+a refresh token in cases where a user logs out or when a token is stolen.
+
+## `/api/users`
+
+Accepts
+- POST
+- PUT
+
+This URL is intended for user creation and maintenance. POST requests must
+include JSON in the form `{"email": "an@example.com", "password":
+"correcthorse"}. Chirpy hashes the password using
+[argon2id](https://pkg.go.dev/golang.org/x/crypto/argon2#hdr-Argon2id) and
+returns a 201 responses with a user ID, date and time data, Chirpy Red status,
+and the user's email as confirmation. Passwords must be at least 5 characters
+long, but only the hashed version of the password is stored in the database.
+
+PUT requests to the same URL allow users to change their email and password. The
+request must be sent using the same JSON form as for POST requests, but Chirpy
+uses authorization tokens to ensure the user should have the right to change
+that information for their specific user ID.

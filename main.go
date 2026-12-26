@@ -36,6 +36,9 @@ func main() {
 	}
 
 	polkaKeyValue := os.Getenv("POLKA_KEY")
+	if polkaKeyValue == "" {
+		log.Fatal("No POLKA_KEY set for database")
+	}
 
 	db, err := sql.Open("postgres", dbURL)
 	dbQueries := database.New(db)
